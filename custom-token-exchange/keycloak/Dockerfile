@@ -17,10 +17,17 @@ COPY providers/skyfire-keycloak-idp-1.0.0.jar /opt/keycloak/providers/
 # Build an optimised Keycloak binary
 RUN /opt/keycloak/bin/kc.sh build
 
+# Pinned Doppler CLI, copied in rather than installed from a package repo
+FROM dopplerhq/cli:3.76.5 AS doppler
+
 # ─── Stage 2: Runtime ──────────────────────────────────────────────────────────
 FROM quay.io/keycloak/keycloak:26.5.6
 
 COPY --from=builder /opt/keycloak /opt/keycloak
+
+# Static binary, mode 0755, so the keycloak user (1000) can run it. Lets the
+# Render command become `doppler run -- /opt/keycloak/bin/kc.sh start --optimized`
+COPY --from=doppler /bin/doppler /usr/local/bin/doppler
 
 # Render terminates TLS at the edge — Keycloak only needs to speak plain HTTP
 # internally and trust X-Forwarded-* headers.
